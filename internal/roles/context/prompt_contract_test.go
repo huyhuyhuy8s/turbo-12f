@@ -17,6 +17,8 @@ func TestUpfrontPromptContract(t *testing.T) {
 		"once the person confirms",
 		"state transitions",
 		"existing-repo",
+		"never silently rename",
+		"stage select",
 	} {
 		if !strings.Contains(strings.ToLower(ctxText), want) {
 			t.Errorf("%s missing upfront contract phrase %q", PromptFile, want)

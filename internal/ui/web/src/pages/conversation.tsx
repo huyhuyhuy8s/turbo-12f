@@ -662,7 +662,7 @@ function Conversation({
             </ChatViewport>
           </div>
           <ChatScrollButton />
-          <ChatFooter className={cn("pr-[calc(var(--chat-scrollbar,0px)+1rem)] pb-3 pl-0", navShown && "pl-7")}>
+          <ChatFooter className={cn("pr-[calc(var(--chat-scrollbar,0px)+1rem)] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-0", navShown && "pl-7")}>
             {offline && <OfflineBanner />}
             {!d.job && !offline && workControls}
             <InheritedChoices choices={d.mustHaves} editable={d.access.run} />

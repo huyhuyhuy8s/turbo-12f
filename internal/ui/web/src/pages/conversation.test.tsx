@@ -1273,3 +1273,36 @@ test("editor without run access is never offered Retry answer or Retry confirm &
   expect(screen.queryByRole("button", { name: "Retry answer" })).toBeNull()
   expect(screen.queryByRole("button", { name: "Retry confirm & setup" })).toBeNull()
 })
+
+test("an unconfirmed editor conversation marks its frame as a fill page so the composer sits at the bottom of #main", async () => {
+  renderConversation({
+    ...conversation,
+    confirmed: "",
+    access: { editor: true, acceptor: true, run: true, signOff: true, manage: true },
+  })
+  await act(async () => {})
+
+  expect(document.querySelector("[data-fill-page]")).toBeTruthy()
+})
+
+test("a confirmed conversation does not mark its frame as a fill page", async () => {
+  renderConversation({
+    ...conversation,
+    confirmed: "alice@example.com",
+    bound: true,
+    access: { editor: true, acceptor: true, run: true, signOff: true, manage: true },
+  })
+  await act(async () => {})
+
+  expect(document.querySelector("[data-fill-page]")).toBeNull()
+})
+
+test("conversation columns drop the left gutter on mid-size desktop containers so the thread stays wide on laptop screens", async () => {
+  renderConversation(conversation)
+  await act(async () => {})
+
+  const aside = screen.getByRole("complementary", { name: "Observer and Ask why" })
+  const grid = aside.parentElement
+  expect(grid?.className).toContain("@4xl:grid-cols-[0px_calc(100%-11rem)_11rem]")
+  expect(grid?.className).toContain("@7xl:grid-cols-[11rem_calc(100%-22rem)_11rem]")
+})

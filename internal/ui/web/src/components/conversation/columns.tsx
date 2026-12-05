@@ -33,7 +33,9 @@ export function ConversationColumns({ fill = false, children }: { fill?: boolean
       style={{ "--observer-w": "clamp(22rem, 28cqw, 30rem)" } as CSSProperties}
       className={cn(
         "grid w-full min-w-0 grid-cols-1 @4xl:transition-[grid-template-columns] @4xl:duration-200 @4xl:ease-out motion-reduce:transition-none",
-        beside ? "@4xl:grid-cols-[0px_calc(100%-var(--observer-w))_var(--observer-w)]" : "@4xl:grid-cols-[15%_70%_15%]",
+        beside
+          ? "@4xl:grid-cols-[0px_calc(100%-var(--observer-w))_var(--observer-w)]"
+          : "@4xl:grid-cols-[0px_calc(100%-11rem)_11rem] @7xl:grid-cols-[11rem_calc(100%-22rem)_11rem]",
         fill ? "min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] @4xl:grid-rows-[minmax(0,1fr)]" : "@4xl:grid-rows-1",
       )}
     >

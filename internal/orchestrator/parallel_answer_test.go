@@ -52,7 +52,7 @@ func TestLanesPollResumesPausedLaneWhileSiblingRuns(t *testing.T) {
 	var t1Calls atomic.Int32
 
 	steps := map[string]StepFunc{}
-	for _, name := range append(slices.Clone(Classic.Steps), Release) {
+	for _, name := range append(slices.Clone(Team.Steps), Release) {
 		stepName := name
 		steps[stepName] = func(c Ctx) (Outcome, error) {
 			if stepName == Engineer && c.Lane == "t1" {
@@ -120,7 +120,7 @@ func TestRunPicksUpLaneAnsweredDuringRelease(t *testing.T) {
 
 	var t1Calls, releaseCalls atomic.Int32
 	steps := map[string]StepFunc{}
-	for _, name := range append(slices.Clone(Classic.Steps), Release) {
+	for _, name := range append(slices.Clone(Team.Steps), Release) {
 		stepName := name
 		steps[stepName] = func(c Ctx) (Outcome, error) {
 			if stepName == Engineer && c.Lane == "t1" {
@@ -169,7 +169,7 @@ func TestRunResumesAnsweredLaneWhenSiblingIsParked(t *testing.T) {
 
 	var t1Calls atomic.Int32
 	steps := map[string]StepFunc{}
-	for _, name := range append(slices.Clone(Classic.Steps), Release) {
+	for _, name := range append(slices.Clone(Team.Steps), Release) {
 		stepName := name
 		steps[stepName] = func(c Ctx) (Outcome, error) {
 			if stepName == Engineer && c.Lane == "t1" {

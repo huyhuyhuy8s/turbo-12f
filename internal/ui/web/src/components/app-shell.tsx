@@ -123,7 +123,7 @@ export function AppShell({ user }: { user: SignedIn }) {
           <NotificationMenu />
         </header>
         <TopBarContext.Provider value={topBar}>
-          <div ref={main} id="main" tabIndex={-1} className="@container/main min-h-0 flex-1 overflow-y-auto overscroll-contain pb-16 outline-none">
+          <div ref={main} id="main" tabIndex={-1} className="@container/main min-h-0 flex-1 overflow-y-auto overscroll-contain pb-16 outline-none has-[[data-fill-page]]:pb-0">
             <ErrorBoundary>
               <Suspense fallback={<div className="p-6"><PageSkeleton /></div>}>
                 <Outlet />

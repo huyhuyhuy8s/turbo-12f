@@ -13,17 +13,37 @@ import (
 )
 
 func (r *run) scenariosFailOnBase(candidate, label string, features []string) ([]Failure, error) {
+	var targets []string
+	for _, path := range features {
+		if !slices.Contains(r.in.Keeps, e2e.ScenarioID(path)) {
+			targets = append(targets, path)
+		}
+	}
+	if len(targets) == 0 {
+		return nil, nil
+	}
+	cacheKey := ""
+	if treeHash, err := gitio.Run(r.in.Worktree, "rev-parse", candidate+":e2e"); err == nil {
+		cacheKey = r.base + ":" + strings.TrimSpace(treeHash) + ":" + strings.Join(targets, ",")
+		if cached, ok := r.baseE2ECache[cacheKey]; ok {
+			return slices.Clone(cached), nil
+		}
+	}
 	base, err := r.prod.checkout(r.base, "base-e2e-"+label)
 	if err != nil {
 		return nil, err
 	}
 	defer base.remove()
+	_ = os.RemoveAll(filepath.Join(base.dir, "e2e", "features"))
 	listing, err := gitio.Run(r.in.Worktree, "ls-tree", "-r", "-z", "--name-only", candidate, "--", "e2e")
 	if err != nil {
 		return nil, err
 	}
 	for rel := range strings.SplitSeq(strings.TrimRight(listing, "\x00"), "\x00") {
 		if rel == "" {
+			continue
+		}
+		if strings.HasPrefix(rel, "e2e/features/") && strings.HasSuffix(rel, ".feature") && !slices.Contains(targets, rel) {
 			continue
 		}
 		content, err := gitio.Exec.FileAt(r.in.Worktree, candidate, rel)
@@ -38,7 +58,7 @@ func (r *run) scenariosFailOnBase(candidate, label string, features []string) ([
 			return nil, err
 		}
 	}
-	obs, err := r.prod.exec(base.dir, r.in.Commands.E2E)
+	obs, err := r.prod.execWithEnv(base.dir, r.in.Commands.E2E, map[string]string{"T12_E2E_ACTION_TIMEOUT_MS": "5000"})
 	if err != nil {
 		return nil, err
 	}
@@ -54,11 +74,8 @@ func (r *run) scenariosFailOnBase(candidate, label string, features []string) ([
 		return nil, nil
 	}
 	var failures []Failure
-	for _, path := range features {
+	for _, path := range targets {
 		id := e2e.ScenarioID(path)
-		if slices.Contains(r.in.Keeps, id) {
-			continue
-		}
 		for _, res := range results {
 			if res.OK && res.IsScenario(id) {
 				failures = append(failures, Failure{Check: CheckFailsOnBase, Subject: path, Message: fmt.Sprintf(
@@ -66,6 +83,12 @@ func (r *run) scenariosFailOnBase(candidate, label string, features []string) ([
 					id, path)})
 			}
 		}
+	}
+	if cacheKey != "" {
+		if r.baseE2ECache == nil {
+			r.baseE2ECache = map[string][]Failure{}
+		}
+		r.baseE2ECache[cacheKey] = slices.Clone(failures)
 	}
 	return failures, nil
 }

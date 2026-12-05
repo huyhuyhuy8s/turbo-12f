@@ -92,7 +92,7 @@ func roleOverrideSettings(group, desc string) []setting {
 
 var preferenceSettings = append([]setting{
 	{key: "schema", kind: kInt, min: SchemaVersion, max: SchemaVersion, help: "version of this file's layout"},
-	{key: "flow", kind: kEnum, enum: FlowNames, help: "the steps each part runs. team (the default): a small team: the Tech Lead plans, the Developer builds, QA runs the tests, the screens and one review, DevOps merges and runs the dry run. classic: a separate session for every check (Analyzer, Engineer, QC, UI check, Deslop, Red team, Code review, then merge, dry run and SRE). A conversation keeps the flow it started with"},
+	{key: "flow", kind: kEnum, enum: FlowNames, help: "the steps each part runs. team (the default): a small team: the Tech Lead plans, the Developer builds, QA runs the tests, the screens and one review, DevOps merges and runs the dry run"},
 	{key: "roles.default.harness", kind: kEnum, enum: Harnesses, help: "the agent harness every role uses"},
 	{key: "roles.default.model", kind: kString, help: "the model every role uses"},
 	{key: "roles.default.thinking", kind: kEnum, enum: ThinkingLevels, help: "the reasoning effort every role uses"},

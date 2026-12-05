@@ -159,6 +159,14 @@ func TestPreferencesRejects(t *testing.T) {
 	}
 }
 
+func TestPreferencesNamingTheRemovedClassicFlowRunTheTeamFlow(t *testing.T) {
+	cfg, problems := parse(t, validProject, new(`{"flow": "classic"}`))
+	if len(problems) != 0 || cfg.Preferences.Flow != "" {
+		t.Fatalf("flow %q, problems %v", cfg.Preferences.Flow, problems)
+	}
+	mustProblem(t, validProject, new(`{"flow": "solo"}`), project.PreferencesPath+": flow: must be one of team")
+}
+
 func TestEveryProblemIsReported(t *testing.T) {
 	bad := replace(t, replace(t, validProject, `"name": "bakery",`, ""), `["npm", "test"]`, `["npm test"]`)
 	_, problems := parse(t, bad, new(`{"budgets": {"retry_tokens_per_task": 9}}`))

@@ -114,9 +114,42 @@ func gameSpec() rolecontext.MockUISpec {
 	}
 }
 
+func actionGameSpec() rolecontext.MockUISpec {
+	return rolecontext.MockUISpec{
+		Template: rolecontext.TemplateGame, Mood: "bold", Font: "display", Brand: "Vanguard X4",
+		Theme: sampleTheme("#0b1020", "#131c36", "#f8fafc", "#94a3b8", "#38bdf8", "#f43f5e", "#facc15"),
+		Screens: []rolecontext.MockScreen{
+			{ID: "title", Name: "Title", Eyebrow: "2D Action Platformer", Headline: "Vanguard X4", Tagline: "Dash, wall-jump, and copy boss weapons across eight stages.", Cta: "Start Mission",
+				Items: []rolecontext.MockItem{
+					{Title: "Hunter X", Text: "Charged X-Buster and armor upgrades", Meta: "Ranged"},
+					{Title: "Hunter Zero", Text: "High-speed Z-Saber melee combos", Meta: "Melee"},
+				}},
+			{ID: "stage-select", Name: "Stage Select", Eyebrow: "8 Maverick Bosses", Headline: "Select a stage", Tagline: "Defeat each boss to claim its special weapon.", Cta: "Deploy",
+				Items: []rolecontext.MockItem{
+					{Title: "Web Spider", Text: "Jungle canopy generator", Meta: "Lightning Web"},
+					{Title: "Magma Dragoon", Text: "Volcano reactor core", Meta: "Rising Fire"},
+					{Title: "Frost Walrus", Text: "Arctic cryo depot", Meta: "Frost Tower"},
+					{Title: "Jet Stingray", Text: "Coastal hover highway", Meta: "Ground Hunter"},
+				}},
+			{ID: "play", Name: "Stage Play", Eyebrow: "Stage 01 · Sky Lagoon", Headline: "Sky Lagoon — Boss Approach", Tagline: "Dash across collapsing bridges and defeat the Maverick guardian.", Cta: "Fire Buster",
+				Items: []rolecontext.MockItem{
+					{Title: "X-Buster", Text: "Hold to charge plasma shot", Meta: "Weapon"},
+					{Title: "Air Dash", Text: "Burst forward mid-jump", Meta: "Move"},
+					{Title: "Wall Kick", Text: "Scale vertical shafts", Meta: "Move"},
+				}},
+			{ID: "controls", Name: "Controls", Headline: "Keybindings & Audio", Cta: "Save controls",
+				Items: []rolecontext.MockItem{
+					{Title: "Jump / Wall Kick", Text: "Primary jump input", Meta: "Space"},
+					{Title: "Fire / Saber", Text: "Hold to charge buster", Meta: "J"},
+					{Title: "Dash", Text: "Ground or air dash", Meta: "K"},
+				}},
+		},
+	}
+}
+
 func familySpecs() map[string]rolecontext.MockUISpec {
 	return map[string]rolecontext.MockUISpec{
-		"countdown": countdownSpec(), "landing": landingSpec(), "portfolio": portfolioSpec(), "shop": shopSpec(), "game": gameSpec(),
+		"countdown": countdownSpec(), "landing": landingSpec(), "portfolio": portfolioSpec(), "shop": shopSpec(), "game": gameSpec(), "action-game": actionGameSpec(),
 	}
 }
 

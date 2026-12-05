@@ -198,6 +198,12 @@ export function AppSidebar({ user }: { user: SignedIn }) {
   }
 
   const shown = ((): { level: Exclude<Drill, null> | "root"; panel: ReactNode } => {
+    if (entry && conv && collapsed && (drill === "conversation" || drill === "evidence" || drill === "convsettings")) {
+      return {
+        level: "conversation",
+        panel: <ConversationPanel conv={conv} project={projectName} pathname={pathname} collapsed actions={actions} onBack={back("conversation")} onOpen={(next) => open(next === "evidence" ? "evidence" : "convsettings")} onNavigate={onNavigate} />,
+      }
+    }
     if (entry && collapsed) return { level: "root", panel: <ProjectRoot entry={entry} pathname={pathname} onNavigate={onNavigate} collapsed client={client} actions={actions} onOpenConversations={() => open("conversations")} onOpenSettings={() => open("projsettings")} /> }
     if (entry && drill === "conversations") return { level: "conversations", panel: <ConversationsPanel entry={entry} pathname={pathname} onNavigate={openConversation} actions={actions} onBack={back("conversations")} /> }
     if (entry && conv && drill === "conversation") return { level: "conversation", panel: <ConversationPanel conv={conv} project={projectName} pathname={pathname} actions={actions} onBack={back("conversation")} onOpen={(next) => open(next === "evidence" ? "evidence" : "convsettings")} onNavigate={onNavigate} /> }

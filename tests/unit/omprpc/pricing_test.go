@@ -19,6 +19,11 @@ func TestEstimateCostUSDByModelFamily(t *testing.T) {
 		want  float64
 	}{
 		{
+			name:  "gemini-4-hydrogen with cache read and effort suffix",
+			usage: omprpc.ModelUsage{Model: "gemini-4-hydrogen-medium", Input: 1_000_000, Output: 100_000, CacheRead: 1_000_000, CacheWrite: 100_000},
+			want:  1.50 + 0.75 + 0.075 + 0.15,
+		},
+		{
 			name:  "gemini-4-neon with effort suffix",
 			usage: omprpc.ModelUsage{Model: "gemini-4-neon-medium", Input: 1_000_000, Output: 100_000, CacheRead: 400_000},
 			want:  1.25 + 1.0 + 0.125,

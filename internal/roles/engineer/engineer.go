@@ -235,9 +235,10 @@ type run struct {
 	res         Result
 	refs        []record.Ref
 	did         []string
-	rounds      int
-	gateErr     error
-	trimOffered bool
+	rounds       int
+	gateErr      error
+	trimOffered  bool
+	baseE2ECache map[string][]Failure
 }
 
 func Run(in Input) (Result, error) {

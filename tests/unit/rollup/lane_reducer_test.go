@@ -62,7 +62,7 @@ func appendPolicyApprovalAndSendBack(t *testing.T, h record.Home) []record.Event
 }
 
 func laneStepIdx(step string) int {
-	return slices.Index(orchestrator.Classic.Steps, step)
+	return slices.Index(orchestrator.Team.Steps, step)
 }
 
 func TestEngineerAndPolicyParkApprovalAndSendBackAgreeAcrossAllRollupViews(t *testing.T) {

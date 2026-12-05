@@ -313,7 +313,7 @@ func TestFlowGraphKeepsContextParkedDuringOpenQuestionsAndSkipsReleaseStepInFixL
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(g2.Lanes) != 1 || len(g2.Lanes[0].Steps) != len(orchestrator.Classic.Steps) || !g2.Lanes[0].Merged {
+	if len(g2.Lanes) != 1 || len(g2.Lanes[0].Steps) != len(orchestrator.Team.Steps) || !g2.Lanes[0].Merged {
 		t.Fatalf("expected exact 11 lane steps without phantom release step and merged=true, got %+v", g2.Lanes[0])
 	}
 	for _, st := range g2.Lanes[0].Steps {
@@ -497,7 +497,7 @@ func TestFlowGraphShowsAnAgentRunningFromItsStepStartedEventAndFollowsItToTheEnd
 	}
 }
 
-func TestFlowGraphStepsAreTheFlowsAndAClassicRequestKeepsItsEleven(t *testing.T) {
+func TestFlowGraphStepsDefaultToTeam(t *testing.T) {
 	t.Parallel()
 	h := openHome(t)
 	if _, err := h.Create("r-1", map[string]any{"title": "Old request"}); err != nil {
@@ -515,7 +515,7 @@ func TestFlowGraphStepsAreTheFlowsAndAClassicRequestKeepsItsEleven(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(g.Steps, orchestrator.Classic.Steps) || len(g.Steps) != 11 {
-		t.Fatalf("a request that never chose a flow ran Classic, got steps %v", g.Steps)
+	if !slices.Equal(g.Steps, orchestrator.Team.Steps) || len(g.Steps) != len(orchestrator.Team.Steps) {
+		t.Fatalf("a request without flow-chosen should use Team, got steps %v", g.Steps)
 	}
 }

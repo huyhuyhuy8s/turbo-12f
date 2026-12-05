@@ -91,3 +91,20 @@ test("a preview failure keeps raw port diagnostics out of user copy and preserve
   expect(other.raw).toBe("port 5173 is busy")
   expect(other.canRetry).toBe(true)
 })
+
+test("classifyError requires word boundaries for harness names so words like prompt or legacy are not misclassified as AI errors", () => {
+  const taken = classifyError("a project called master-prompt-mega-man already belongs to another team; choose another name", {
+    status: 409,
+    isOperator: true,
+  })
+  expect(taken.category).toBe("unknown")
+
+  const legacy = classifyError("legacy project slug is reserved", { status: 409, isOperator: true })
+  expect(legacy.category).toBe("unknown")
+
+  const noAI = classifyError("Connect agy or omp under Your connections to start a conversation.", { status: 409, isOperator: true })
+  expect(noAI.category).toBe("ai-provider")
+
+  const tooLong = classifyError("prompt is too long: 250000 tokens > 200000 maximum", { status: 400, isOperator: true })
+  expect(tooLong.category).toBe("ai-provider")
+})

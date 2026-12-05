@@ -18,7 +18,7 @@ func TestTheProgressGridSpendAndOpenFindingsMatchWhatTheMarkdownStatusSays(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Steps) != len(orchestrator.Classic.Steps) || len(p.Lanes) != 4 {
+	if len(p.Steps) != len(orchestrator.Team.Steps) || len(p.Lanes) != 4 {
 		t.Fatalf("steps %v, lanes %+v", p.Steps, p.Lanes)
 	}
 	for _, l := range p.Lanes {

@@ -905,3 +905,186 @@ func TestSessionWithNoToolCallsReturnsEmptySliceNotNil(t *testing.T) {
 		t.Fatalf("ToolCalls = %#v, want empty non-nil slice", out.ToolCalls)
 	}
 }
+
+func TestModelAwareCostCapForGemini4Hydrogen(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	budget := 0.25
+
+	// Matches the production t5 code-review profile (~90k input, ~7.5k output, ~112k cache read):
+	// total 209,775 tokens, weighted 125,598 (> 125,000 flat cap), but real cost ~$0.20 <= $0.25.
+	stUnder := &fakeStarter{t: t, script: func(t *testing.T, p *fakeProc, in <-chan map[string]any) {
+		emit(p, map[string]any{"event": "init", "init": map[string]any{"model": "gemini-4-hydrogen"}})
+		<-in
+		emit(p, map[string]any{
+			"event": "result",
+			"result": map[string]any{
+				"status":            "SUCCESS",
+				"structured_output": map[string]any{"tool": "done", "args": map[string]any{}},
+				"usage": map[string]any{
+					"input_tokens":      90000,
+					"output_tokens":     7539,
+					"cache_read_tokens": 112236,
+				},
+			},
+		})
+	}}
+	outUnder := agyrpc.RunWorker(omprpc.Spec{
+		Argv: []string{"agy", "--model", "gemini-4-hydrogen"}, Dir: dir, Prompt: "Review", MaxTurns: 10, MaxCost: &budget,
+		Timeout: 5 * time.Second, Transcript: filepath.Join(dir, "hydrogen-under.jsonl"), MaxRejections: 3,
+		Starter: stUnder, Clock: fakeomp.NewClock(),
+		OnCall: func(string, map[string]any) (bool, string, bool) { return true, "ok", true },
+	})
+	if outUnder.Status != omprpc.StatusAccepted {
+		t.Fatalf("hydrogen under real USD budget = %+v, want StatusAccepted", outUnder)
+	}
+
+	// Over real $0.25 budget (180k input * $1.50/1M = $0.27 > $0.25).
+	stOver := &fakeStarter{t: t, script: func(t *testing.T, p *fakeProc, in <-chan map[string]any) {
+		emit(p, map[string]any{"event": "init", "init": map[string]any{"model": "gemini-4-hydrogen"}})
+		<-in
+		emit(p, map[string]any{
+			"event": "result",
+			"result": map[string]any{
+				"status":            "SUCCESS",
+				"structured_output": map[string]any{"tool": "done", "args": map[string]any{}},
+				"usage":             map[string]any{"input_tokens": 180000, "output_tokens": 1000},
+			},
+		})
+	}}
+	outOver := agyrpc.RunWorker(omprpc.Spec{
+		Argv: []string{"agy", "--model", "gemini-4-hydrogen"}, Dir: dir, Prompt: "Review", MaxTurns: 10, MaxCost: &budget,
+		Timeout: 5 * time.Second, Transcript: filepath.Join(dir, "hydrogen-over.jsonl"), MaxRejections: 3,
+		Starter: stOver, Clock: fakeomp.NewClock(),
+		OnCall: func(string, map[string]any) (bool, string, bool) { return true, "ok", true },
+	})
+	if outOver.Status != omprpc.StatusCostCap || !strings.Contains(outOver.Detail, "estimated $") {
+		t.Fatalf("hydrogen over real USD budget = %+v, want StatusCostCap with estimated USD detail", outOver)
+	}
+}
+
+type sequenceStarter struct {
+	t       *testing.T
+	scripts []func(t *testing.T, p *fakeProc, lines <-chan map[string]any)
+	argvs   [][]string
+}
+
+func (s *sequenceStarter) Start(argv []string, dir string, env []string) (omprpc.Proc, error) {
+	idx := len(s.argvs)
+	s.argvs = append(s.argvs, slices.Clone(argv))
+	fs := &fakeStarter{t: s.t, script: s.scripts[idx]}
+	return fs.Start(argv, dir, env)
+}
+
+func TestRetriesWithoutEffortWhenModelRejectsEffort(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+
+	st := &sequenceStarter{
+		t: t,
+		scripts: []func(t *testing.T, p *fakeProc, lines <-chan map[string]any){
+			func(t *testing.T, p *fakeProc, in <-chan map[string]any) {
+				<-in
+				emit(p, map[string]any{
+					"event": "result",
+					"result": map[string]any{
+						"status": "ERROR",
+						"error":  `invalid model selection (--model "gemini-4-hydrogen" --effort "medium"): --effort is not supported for model "gemini-4-hydrogen"`,
+					},
+				})
+			},
+			func(t *testing.T, p *fakeProc, in <-chan map[string]any) {
+				emit(p, map[string]any{"event": "init", "init": map[string]any{"model": "gemini-4-hydrogen"}})
+				<-in
+				emit(p, map[string]any{
+					"event": "result",
+					"result": map[string]any{
+						"status":            "SUCCESS",
+						"structured_output": map[string]any{"tool": "done", "args": map[string]any{"ok": true}},
+					},
+				})
+			},
+		},
+	}
+
+	var notes []string
+	out := agyrpc.RunWorker(omprpc.Spec{
+		Argv:       []string{"agy", "--model", "gemini-4-hydrogen", "--effort", "medium", "-p="},
+		Dir:        dir,
+		Prompt:     "Plan",
+		MaxTurns:   5,
+		Timeout:    5 * time.Second,
+		Transcript: filepath.Join(dir, "retry-effort.jsonl"),
+		Starter:    st,
+		Clock:      fakeomp.NewClock(),
+		Progress:   func(line string) { notes = append(notes, line) },
+		OnCall:     func(string, map[string]any) (bool, string, bool) { return true, "ok", true },
+	})
+	if out.Status != omprpc.StatusAccepted {
+		t.Fatalf("outcome = %+v, want StatusAccepted after retrying without --effort", out)
+	}
+	if len(st.argvs) != 2 {
+		t.Fatalf("Start called %d times, want 2: %v", len(st.argvs), st.argvs)
+	}
+	if slices.Contains(st.argvs[1], "--effort") || slices.Contains(st.argvs[1], "medium") {
+		t.Fatalf("retry argv still contains --effort: %v", st.argvs[1])
+	}
+	if !slices.Contains(st.argvs[1], "gemini-4-hydrogen") || !slices.Contains(st.argvs[1], "-p=") {
+		t.Fatalf("retry argv lost unrelated flags: %v", st.argvs[1])
+	}
+	if !slices.ContainsFunc(notes, func(s string) bool { return strings.Contains(s, "retrying without --effort") }) {
+		t.Fatalf("progress notes = %v, want retry note", notes)
+	}
+}
+
+func TestRunWorkerRetriesTransientUnsupportedEffortStartupErrors(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+
+	failEffort := func(t *testing.T, p *fakeProc, in <-chan map[string]any) {
+		<-in
+		emit(p, map[string]any{
+			"event": "result",
+			"result": map[string]any{
+				"status": "ERROR",
+				"error":  `invalid model selection (--model "gemini-4-hydrogen" --effort "medium"): --effort is not supported for model "gemini-4-hydrogen"`,
+			},
+		})
+	}
+	st := &sequenceStarter{
+		t: t,
+		scripts: []func(t *testing.T, p *fakeProc, lines <-chan map[string]any){
+			failEffort,
+			failEffort,
+			func(t *testing.T, p *fakeProc, in <-chan map[string]any) {
+				emit(p, map[string]any{"event": "init", "init": map[string]any{"model": "gemini-4-hydrogen"}})
+				<-in
+				emit(p, map[string]any{
+					"event": "result",
+					"result": map[string]any{
+						"status":            "SUCCESS",
+						"structured_output": map[string]any{"tool": "done", "args": map[string]any{"ok": true}},
+					},
+				})
+			},
+		},
+	}
+
+	out := agyrpc.RunWorker(omprpc.Spec{
+		Argv:       []string{"agy", "--model", "gemini-4-hydrogen", "--effort", "medium", "-p="},
+		Dir:        dir,
+		Prompt:     "Plan",
+		MaxTurns:   5,
+		Timeout:    5 * time.Second,
+		Transcript: filepath.Join(dir, "retry-transient-effort.jsonl"),
+		Starter:    st,
+		Clock:      fakeomp.NewClock(),
+		OnCall:     func(string, map[string]any) (bool, string, bool) { return true, "ok", true },
+	})
+	if out.Status != omprpc.StatusAccepted {
+		t.Fatalf("outcome = %+v, want StatusAccepted after transient startup retry", out)
+	}
+	if len(st.argvs) != 3 {
+		t.Fatalf("Start called %d times, want 3: %v", len(st.argvs), st.argvs)
+	}
+}

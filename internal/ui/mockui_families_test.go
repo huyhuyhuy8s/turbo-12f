@@ -235,6 +235,72 @@ func TestGameIsTheBoardTheScoreAndTheControls(t *testing.T) {
 	}
 }
 
+func TestActionGameRendersGameScreensInsteadOfWebSPA(t *testing.T) {
+	spec := actionGameSpec()
+
+	title := renderMockUI(spec, "title", "desktop", designBrand, "n", mockNow)
+	for _, want := range []string{
+		`data-layout="game-title"`, `class="gcab"`, `<h1>Vanguard X4</h1>`, `class="btn lg">Start Mission</button>`, `Hunter X`, `Hunter Zero`,
+	} {
+		if !strings.Contains(title, want) {
+			t.Errorf("action game title screen lacks %q", want)
+		}
+	}
+	if strings.Contains(title, `class="board"`) || primaryButtons(title) != 1 {
+		t.Error("action game title screen should render a game title viewport with one primary button, not a 4x4 grid")
+	}
+
+	sel := renderMockUI(spec, "stage-select", "desktop", designBrand, "n", mockNow)
+	for _, want := range []string{
+		`data-layout="game-select"`, `class="ggrid"`, `class="gcard row-toggle"`, `Web Spider`, `Magma Dragoon`, `Lightning Web`, `class="btn">Deploy</button>`,
+	} {
+		if !strings.Contains(sel, want) {
+			t.Errorf("action game select screen lacks %q", want)
+		}
+	}
+	if countOf(sel, `class="gcard row-toggle"`) != 4 || primaryButtons(sel) != 1 {
+		t.Error("stage select should render four selectable boss cards and one primary deploy button")
+	}
+
+	stage := renderMockUI(spec, "play", "desktop", designBrand, "n", mockNow)
+	for _, want := range []string{
+		`data-layout="game-stage"`, `data-game-stage`, `class="gstage" data-k="stage"`, `class="ghud" data-k="hud"`,
+		`data-hero`, `data-shot`, `data-boss`, `class="btn lg" data-stage-fire>Fire Buster</button>`, `data-stage-move="-1"`, `data-stage-jump`, `data-stage-dash`,
+	} {
+		if !strings.Contains(stage, want) {
+			t.Errorf("action game stage screen lacks %q", want)
+		}
+	}
+	if strings.Contains(stage, `class="board"`) || strings.Contains(stage, `class="cell"`) || primaryButtons(stage) != 1 {
+		t.Error("action game stage screen should render a side-scrolling viewport with one primary button, not a 4x4 grid")
+	}
+}
+
+func TestActionGameScreensRouteByTheirRole(t *testing.T) {
+	spec := actionGameSpec()
+	for _, s := range []struct{ id, name, layout string }{
+		{"stage", "Stage", "game-stage"}, {"stage-1", "Stage 1", "game-stage"}, {"boss-fight", "Boss Fight", "game-stage"},
+		{"boss-select", "Boss Select", "game-select"}, {"character-select", "Character Select", "game-select"},
+		{"game-over", "Game Over", "list"}, {"high-scores", "High Scores", "list"}, {"main-menu", "Main Menu", "game-title"},
+	} {
+		spec.Screens = append(spec.Screens, rolecontext.MockScreen{ID: s.id, Name: s.name, Headline: s.name, Items: []rolecontext.MockItem{{Title: "A", Meta: "1"}}})
+		doc := renderMockUI(spec, s.id, "desktop", designBrand, "n", mockNow)
+		if !strings.Contains(doc, `data-layout="`+s.layout+`"`) {
+			t.Errorf("%s is not drawn as %s", s.name, s.layout)
+		}
+		if strings.Contains(doc, `class="tb"`) {
+			t.Errorf("%s draws the website top bar", s.name)
+		}
+	}
+	for _, brand := range []string{"Snake", "Block Drop", "Neon Racer", "Tile Runner"} {
+		g := gameSpec()
+		g.Brand = brand
+		if isActionGame(g) {
+			t.Errorf("%s is drawn as a side-scrolling action game", brand)
+		}
+	}
+}
+
 func TestRacingCuesAppearOnlyWithTheirMeanings(t *testing.T) {
 	for _, f := range []struct {
 		name string

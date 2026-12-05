@@ -231,7 +231,7 @@ type Preferences struct {
 	Context ContextPrefs `json:"context,omitzero"`
 }
 
-var FlowNames = []string{"team", "classic"}
+var FlowNames = []string{"team"}
 
 var DocsTools = []string{"context7", "off"}
 
@@ -433,6 +433,11 @@ func Parse(projectJSON, prefsJSON []byte) (Config, []string) {
 			problems = append(problems, PreferencesPath+": "+err.Error())
 		} else {
 			var found []string
+			// The classic flow was removed; preferences that still name it run the team flow instead of failing every run.
+			legacyFlow := rawQ["flow"] == "classic"
+			if legacyFlow {
+				delete(rawQ, "flow")
+			}
 			found, cfg.PreferenceKeys = validate(rawQ, preferenceSettings)
 			problems = append(problems, prefixed(PreferencesPath, found)...)
 			if len(found) == 0 {
@@ -440,6 +445,9 @@ func Parse(projectJSON, prefsJSON []byte) (Config, []string) {
 				if err := json.Unmarshal(prefsJSON, &cfg.Preferences); err != nil {
 					problems = append(problems, PreferencesPath+": "+err.Error())
 				} else {
+					if legacyFlow {
+						cfg.Preferences.Flow = ""
+					}
 					role := cfg.Preferences.Roles.Default
 					hasHarness := cfg.PreferenceKeys["roles.default.harness"]
 					hasModel := cfg.PreferenceKeys["roles.default.model"]

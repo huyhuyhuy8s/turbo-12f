@@ -677,6 +677,23 @@ test("collapsed to icons the rail keeps names for every row, and a drill-in row 
   expect(await within(nav).findByRole("group", { name: "Conversations" })).toBeTruthy()
 })
 
+test("collapsing the sidebar inside a conversation keeps the conversation rail instead of switching back to the project rail", async () => {
+  const view = mountShell("/c/c-2", operatorUser, ["bakery-blog", "shop"], richHome)
+  const nav = mainNav(view.container)
+
+  fireEvent.click(within(nav).getByRole("button", { name: "Collapse sidebar" }))
+  expect(await within(nav).findByRole("link", { name: "Conversation" })).toBeTruthy()
+  expect(within(nav).getByRole("link", { name: "Overview" }).getAttribute("href")).toBe("/c/c-2/overview")
+  expect(within(nav).getByRole("link", { name: "Sign-off" }).getAttribute("href")).toBe("/c/c-2/signoff")
+  expect(within(nav).getByRole("button", { name: "Evidence" })).toBeTruthy()
+  expect(within(nav).getByRole("button", { name: "Settings" })).toBeTruthy()
+  expect(within(nav).queryByRole("link", { name: "Board" })).toBeNull()
+  expect(within(nav).queryByRole("link", { name: "Deployment" })).toBeNull()
+
+  fireEvent.click(within(nav).getByRole("button", { name: "Evidence" }))
+  expect(await within(nav).findByRole("group", { name: "Evidence" })).toBeTruthy()
+})
+
 test("navigates from the mobile sidebar drawer and closes it on selection", async () => {
   Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 375 })
   window.matchMedia = ((query: string) => ({
@@ -956,4 +973,28 @@ test("top-bar Usage icon renders for everyone, loads lazily, and opens an in-pag
   expect(await screen.findByRole("heading", { name: "Database" })).toBeTruthy()
   expect(scorecardCalls).toEqual(["/api/scorecard?days=30"])
   expect(screen.getByTestId("project-route").textContent).toBe("shop")
+})
+
+test("#main clears its bottom scroll padding when hosting a fill-height page like Conversation", async () => {
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/api/home") return richHome as never
+    if (path === "/api/projects") return { seen: [] } as never
+    if (path === "/api/observer") return observerOff as never
+    if (path === "/api/approvals") return { pending: [], recent: [] } as never
+    return Promise.reject(new Error(`unexpected GET ${path}`))
+  })
+
+  render(
+    <MemoryRouter initialEntries={["/c/r-1"]}>
+      <Routes>
+        <Route element={<AppShell user={operatorUser} />}>
+          <Route path="/c/:id" element={<div data-fill-page="">Chat</div>} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  )
+
+  const main = document.getElementById("main")
+  expect(main).toBeTruthy()
+  expect(main?.className).toContain("has-[[data-fill-page]]:pb-0")
 })

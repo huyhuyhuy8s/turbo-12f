@@ -410,7 +410,7 @@ func seedConvBuilding(cfg Config, ri repoInfo, rec *metrics.Recorder) error {
 	}
 	if _, err := h.Append(ConvBuilding, record.Event{
 		Type:   orchestrator.EvFlowChosen,
-		Detail: map[string]any{"flow": "classic"},
+		Detail: map[string]any{"flow": "team"},
 	}); err != nil {
 		return err
 	}

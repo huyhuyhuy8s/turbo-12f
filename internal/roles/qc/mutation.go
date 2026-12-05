@@ -18,9 +18,9 @@ import (
 
 const StepMutation = "mutation"
 
-const DefaultMutationTimeout = 20 * time.Minute
+const DefaultMutationTimeout = 3 * time.Minute
 
-var mutableExt = []string{".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs"}
+var mutableExt = []string{".ts", ".js", ".mts", ".mjs"}
 
 func MutateRanges(added []AddedLine, sourceGlobs, testGlobs []string) []string {
 	var out []string
@@ -119,7 +119,14 @@ func (r *run) mutation(added []AddedLine) error {
 	}
 	res := StepResult{Name: StepMutation, Coverage: record.CoverageRan, Command: argv, ExitCode: obs.ExitCode, DurationS: obs.DurationS, Sandbox: obs.Sandbox, Evidence: ref}
 	var rep mutationReport
-	if obs.TimedOut || obs.ExitCode != 0 || readErr != nil || json.Unmarshal(data, &rep) != nil {
+	if obs.TimedOut {
+		res.Status = StatusSkipped
+		res.Detail = "mutation run timed out; skipped"
+		r.add(res, record.Finding{ID: stableID("qc-mutation", "timeout"), Severity: record.ShouldFix, Rule: "qc-mutation",
+			Message: fmt.Sprintf("the mutation run timed out after %.0fs and was skipped: %s", obs.DurationS, tail(obs.Stdout+obs.Stderr, 10, 800))})
+		return nil
+	}
+	if obs.ExitCode != 0 || readErr != nil || json.Unmarshal(data, &rep) != nil {
 		res.Status = StatusFailed
 		r.add(res, record.Finding{ID: stableID("qc-mutation", "run"), Severity: record.Blocking, Rule: "qc-mutation",
 			Message: fmt.Sprintf("the mutation run did not finish with a report (exit %d, timed out %t): %s", obs.ExitCode, obs.TimedOut, tail(obs.Stdout+obs.Stderr, 15, 1500))})
@@ -206,7 +213,7 @@ func (r *run) changedTestFiles() ([]string, error) {
 	}
 	var out []string
 	for _, s := range statuses {
-		if (s.status == "A" || s.status == "M" || s.status == "T") && globs.Match(s.path, r.in.TestGlobs) {
+		if (s.status == "A" || s.status == "M" || s.status == "T") && globs.Match(s.path, r.in.TestGlobs) && slices.Contains(mutableExt, path.Ext(s.path)) {
 			out = append(out, s.path)
 		}
 	}

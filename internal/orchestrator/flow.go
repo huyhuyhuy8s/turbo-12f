@@ -28,12 +28,11 @@ const (
 )
 
 var (
-	Classic = Flow{Name: "classic", Steps: []string{Analyze, Engineer, QC, UICheck, Deslop, RedTeam, CodeReview, Policy, Merge, DeployDryRun, SRE}}
-	Team    = Flow{Name: "team", Steps: []string{Analyze, Engineer, QA, Policy, Merge, DeployDryRun}, Owners: map[string]string{
+	Team = Flow{Name: "team", Steps: []string{Analyze, Engineer, QA, Policy, Merge, DeployDryRun}, Owners: map[string]string{
 		Analyze: TechLead, Engineer: Developer, QA: QATester, Policy: DevOps, Merge: DevOps, DeployDryRun: DevOps,
 	}}
 
-	Flows = []Flow{Team, Classic}
+	Flows = []Flow{Team}
 )
 
 func FlowNamed(name string) (Flow, error) {
@@ -54,7 +53,7 @@ func FlowOf(events []record.Event) Flow {
 			}
 		}
 	}
-	return Classic
+	return Team
 }
 
 func ChooseFlow(h record.Home, req, name string) (Flow, error) {
@@ -68,9 +67,6 @@ func ChooseFlow(h record.Home, req, name string) (Flow, error) {
 	f, err := FlowNamed(name)
 	if err != nil {
 		return Flow{}, err
-	}
-	if slices.ContainsFunc(events, func(e record.Event) bool { return e.Type == record.EvStepStarted && e.Lane != "" }) {
-		f = Classic
 	}
 	_, err = h.Append(req, record.Event{Type: EvFlowChosen, Detail: map[string]any{"flow": f.Name, "steps": f.Steps}})
 	return f, err

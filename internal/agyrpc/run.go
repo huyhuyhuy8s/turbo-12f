@@ -154,6 +154,46 @@ func withEnvVar(base []string, key, val string) []string {
 	return append(out, prefix+val)
 }
 
+func stripFlag(argv []string, name string) ([]string, bool) {
+	out := make([]string, 0, len(argv))
+	removed := false
+	for i := 0; i < len(argv); i++ {
+		if argv[i] == name {
+			removed = true
+			if i+1 < len(argv) {
+				i++
+			}
+			continue
+		}
+		if strings.HasPrefix(argv[i], name+"=") {
+			removed = true
+			continue
+		}
+		out = append(out, argv[i])
+	}
+	return out, removed
+}
+
+func unsupportedEffortError(detail string) bool {
+	return strings.Contains(strings.ToLower(detail), "--effort is not supported")
+}
+
+func runWorkerOnce(spec omprpc.Spec) omprpc.Outcome {
+	wp, err := omprpc.StartWorkerProcess(spec, "agy")
+	if err != nil {
+		return omprpc.Outcome{Status: omprpc.StatusError, Detail: err.Error(), Calls: []omprpc.Call{}, ToolCalls: []omprpc.ToolCall{}}
+	}
+	defer wp.Close()
+	wp.Note("Starting %s...", wp.Label)
+
+	s := &agySession{
+		spec: spec, wp: wp, model: modelFromArgv(spec.Argv), nudge: spec.Nudge, calls: []omprpc.Call{},
+		toolCalls: []omprpc.ToolCall{}, toolIndex: map[int]int{},
+		label: wp.Label, logPath: flagFromArgv(spec.Argv, "--log-file"), startup: wp.Startup,
+	}
+	return s.run()
+}
+
 func RunWorker(spec omprpc.Spec) omprpc.Outcome {
 	if len(spec.Images) > 0 {
 		imgDir, note, cleanupImages, err := stageImages(spec.Images)
@@ -173,19 +213,31 @@ func RunWorker(spec omprpc.Spec) omprpc.Outcome {
 	if spec.Nudge == "" {
 		spec.Nudge = defaultAgyNudge
 	}
-	wp, err := omprpc.StartWorkerProcess(spec, "agy")
-	if err != nil {
-		return omprpc.Outcome{Status: omprpc.StatusError, Detail: err.Error(), Calls: []omprpc.Call{}, ToolCalls: []omprpc.ToolCall{}}
+	out := runWorkerOnce(spec)
+	if out.Status == omprpc.StatusError && len(out.ToolCalls) == 0 && len(out.Calls) == 0 && unsupportedEffortError(out.Detail) {
+		if retryArgv, ok := stripFlag(spec.Argv, "--effort"); ok {
+			if spec.Progress != nil {
+				spec.Progress(fmt.Sprintf("agy rejected --effort for %s; retrying without --effort", modelFromArgv(spec.Argv)))
+			}
+			retry := spec
+			retry.Argv = retryArgv
+			out = runWorkerOnce(retry)
+			for _, wait := range []time.Duration{3 * time.Second, 6 * time.Second} {
+				if out.Status != omprpc.StatusError || len(out.ToolCalls) != 0 || len(out.Calls) != 0 || !unsupportedEffortError(out.Detail) {
+					break
+				}
+				if spec.Progress != nil {
+					spec.Progress(fmt.Sprintf("agy startup config failed for %s; retrying after %s", modelFromArgv(spec.Argv), wait))
+				}
+				if spec.Clock == nil {
+					time.Sleep(wait)
+				}
+				out = runWorkerOnce(retry)
+			}
+			return out
+		}
 	}
-	defer wp.Close()
-	wp.Note("Starting %s...", wp.Label)
-
-	s := &agySession{
-		spec: spec, wp: wp, model: modelFromArgv(spec.Argv), nudge: spec.Nudge, calls: []omprpc.Call{},
-		toolCalls: []omprpc.ToolCall{}, toolIndex: map[int]int{},
-		label: wp.Label, logPath: flagFromArgv(spec.Argv, "--log-file"), startup: wp.Startup,
-	}
-	return s.run()
+	return out
 }
 
 func asInt(v any) int {
@@ -351,6 +403,14 @@ func (s *agySession) costTokens() int {
 	return total
 }
 
+func (s *agySession) estimatedCostUSD() (float64, bool) {
+	var sum float64
+	for _, u := range s.usageSlice() {
+		sum += omprpc.EstimateCostUSD(u)
+	}
+	return sum, sum > 0
+}
+
 func (s *agySession) tokenCapHit() (string, bool) {
 	total := s.totalTokens()
 	if s.spec.MaxTokens > 0 {
@@ -360,13 +420,21 @@ func (s *agySession) tokenCapHit() (string, bool) {
 		return "", false
 	}
 	if s.spec.MaxCost != nil {
-		limit := max(1, int(*s.spec.MaxCost*fallbackTokensPerUSD))
-		if *s.spec.MaxCost <= 0 {
+		budget := *s.spec.MaxCost
+		if est, ok := s.estimatedCostUSD(); ok {
+			if est > budget {
+				return fmt.Sprintf("estimated $%.4f (%d tokens), over the $%s budget",
+					est, total, strconv.FormatFloat(budget, 'f', -1, 64)), true
+			}
+			return "", false
+		}
+		limit := max(1, int(budget*fallbackTokensPerUSD))
+		if budget <= 0 {
 			limit = 0
 		}
 		if spent := s.costTokens(); spent > limit {
 			return fmt.Sprintf("used %d tokens (%d counting cache reads at a quarter), over the derived token cap of %d ($%s budget)",
-				total, spent, limit, strconv.FormatFloat(*s.spec.MaxCost, 'f', -1, 64)), true
+				total, spent, limit, strconv.FormatFloat(budget, 'f', -1, 64)), true
 		}
 	}
 	return "", false

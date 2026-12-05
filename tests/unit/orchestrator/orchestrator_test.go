@@ -48,7 +48,7 @@ func (s *script) steps() map[string]orchestrator.StepFunc {
 	if s.resumes == nil {
 		s.resumes = map[string][]string{}
 	}
-	for _, name := range append(slices.Concat(orchestrator.Classic.Steps, []string{orchestrator.QA}), orchestrator.Release) {
+	for _, name := range append(slices.Clone(orchestrator.Team.Steps), orchestrator.Release) {
 		m[name] = func(c orchestrator.Ctx) (orchestrator.Outcome, error) {
 			s.mu.Lock()
 			defer s.mu.Unlock()
@@ -131,22 +131,22 @@ func TestTheTeamFlowRunsItsStepsAndSendsQAFindingsToTheDeveloper(t *testing.T) {
 	if !strings.Contains(s.resumes[orchestrator.Engineer][1], "qa broke") {
 		t.Fatalf("the Developer was not told what QA found: %q", s.resumes[orchestrator.Engineer])
 	}
-	if f, err := orchestrator.ChooseFlow(home, "r-1", orchestrator.Classic.Name); err != nil || f.Name != orchestrator.Team.Name {
+	if f, err := orchestrator.ChooseFlow(home, "r-1", "team"); err != nil || f.Name != orchestrator.Team.Name {
 		t.Fatalf("a request keeps the flow it chose: %v (%v)", f.Name, err)
 	}
 }
 
-func TestAFlowDefaultsToTheTeamButAResumedClassicBuildStaysClassic(t *testing.T) {
+func TestAFlowAlwaysUsesTeamEvenAfterPreflightStepStarted(t *testing.T) {
 	_, home := setup(t)
 	if f, err := orchestrator.ChooseFlow(home, "r-1", ""); err != nil || f.Name != orchestrator.Team.Name {
 		t.Fatalf("a new conversation chose %q (%v), want the team", f.Name, err)
 	}
-	_, old := setup(t)
-	if err := old.StepStarted("r-1", "t1", orchestrator.Analyze); err != nil {
+	_, withPreflight := setup(t)
+	if err := withPreflight.StepStarted("r-1", "preflight", "install-deps"); err != nil {
 		t.Fatal(err)
 	}
-	if f, err := orchestrator.ChooseFlow(old, "r-1", ""); err != nil || f.Name != orchestrator.Classic.Name {
-		t.Fatalf("a conversation whose parts ran before flows chose %q (%v), want classic", f.Name, err)
+	if f, err := orchestrator.ChooseFlow(withPreflight, "r-1", ""); err != nil || f.Name != orchestrator.Team.Name {
+		t.Fatalf("a conversation after preflight chose %q (%v), want team", f.Name, err)
 	}
 }
 

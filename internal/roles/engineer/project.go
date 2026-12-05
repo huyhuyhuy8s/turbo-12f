@@ -192,6 +192,22 @@ func (p *project) exec(dir string, argv []string) (runner.Observation, error) {
 	return p.runSpec(dir, p.in.CommandTimeout, argv, true)
 }
 
+func (p *project) execWithEnv(dir string, argv []string, extra map[string]string) (runner.Observation, error) {
+	orig := p.env
+	if len(extra) > 0 {
+		merged := make(map[string]string, len(orig)+len(extra))
+		for k, v := range orig {
+			merged[k] = v
+		}
+		for k, v := range extra {
+			merged[k] = v
+		}
+		p.env = merged
+		defer func() { p.env = orig }()
+	}
+	return p.runSpec(dir, p.in.CommandTimeout, argv, true)
+}
+
 func ExpandFiles(argv, files []string) []string {
 	var out []string
 	for _, a := range argv {

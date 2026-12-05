@@ -204,14 +204,6 @@ func (r *run) verify(candidate string, attempt int) ([]Failure, error) {
 			failures = append(failures, baseFailures...)
 		}
 	}
-	if features := NewFeatureFiles(added); len(features) > 0 && len(in.Commands.E2E) > 0 {
-		baseFailures, err := r.scenariosFailOnBase(candidate, label, features)
-		if err != nil {
-			return nil, err
-		}
-		failures = append(failures, baseFailures...)
-	}
-
 	comments, err := r.commentFailures(candidate)
 	if err != nil {
 		return nil, err
@@ -227,6 +219,15 @@ func (r *run) verify(candidate string, attempt int) ([]Failure, error) {
 		return nil, err
 	}
 	failures = append(failures, protected...)
+	if len(failures) == 0 {
+		if features := NewFeatureFiles(added); len(features) > 0 && len(in.Commands.E2E) > 0 {
+			baseFailures, err := r.scenariosFailOnBase(candidate, label, features)
+			if err != nil {
+				return nil, err
+			}
+			failures = append(failures, baseFailures...)
+		}
+	}
 	return failures, nil
 }
 

@@ -68,7 +68,7 @@ export function RequestFrame({
   const sources = resolveSources(head?.sources, head?.source)
 
   return (
-    <div className={cn("flex flex-col", fill ? "h-full min-h-[34rem]" : "min-h-full")}>
+    <div data-fill-page={fill ? "" : undefined} className={cn("flex flex-col", fill ? "h-full min-h-[24rem]" : "min-h-full")}>
       <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b-2 border-dashed border-plum-rule px-4 py-3 @3xl/main:px-6 @5xl/main:px-8">
         {title ? (
           <h1 className="min-w-0 max-w-full truncate text-xl leading-tight font-semibold @3xl/main:text-2xl">

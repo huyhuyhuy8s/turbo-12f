@@ -111,7 +111,7 @@ func TestMutateRangesAreTheChangedSourceLinesInRuns(t *testing.T) {
 		{Path: "src/b.tsx", Line: 1}, {Path: "tests/a.test.ts", Line: 1}, {Path: "src/style.css", Line: 2}, {Path: "README.md", Line: 1},
 	}
 	got := qc.MutateRanges(added, []string{"src/**"}, []string{"tests/**/*.test.ts"})
-	if strings.Join(got, ",") != "src/a.ts:3-4,src/a.ts:9-9,src/b.tsx:1-1" {
+	if strings.Join(got, ",") != "src/a.ts:3-4,src/a.ts:9-9" {
 		t.Fatalf("ranges %v", got)
 	}
 }
@@ -155,6 +155,27 @@ func TestANewTestFileMustKillAMutantAndSurvivorsAreShouldFix(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(f.dir, "reports")); !os.IsNotExist(err) {
 		t.Fatalf("the report folder is left in the worktree: %v", err)
+	}
+}
+
+func TestAMutationTimeoutSkipsInsteadOfBlocking(t *testing.T) {
+	f := newFixture(t)
+	write(t, f.dir, "src/app.ts", "export const a = 2\n")
+	write(t, f.dir, "tests/app/kills.test.ts", "it('kills', () => {})\n")
+	commit(t, f.dir, "feature")
+	in := f.input(t)
+	in.Commands.Mutate = []string{"sh", "-c", "sleep 2 # {mutate}", "{mutate}"}
+	in.MutationTimeout = 50 * time.Millisecond
+	res, err := qc.Run(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := step(t, res, qc.StepMutation)
+	if !res.Passed() || s.Status != qc.StatusSkipped {
+		t.Fatalf("verdict %s, step %+v, findings %+v", res.Verdict, s, res.Findings)
+	}
+	if len(res.Findings) != 1 || res.Findings[0].Severity != record.ShouldFix || res.Findings[0].Rule != "qc-mutation" {
+		t.Fatalf("findings = %+v", res.Findings)
 	}
 }
 

@@ -326,7 +326,7 @@ export function classifyError(raw: string, opts: ClassifyOptions = {}): ErrorGui
 
   if (
     status === 429 ||
-    /agy|omp|claude|session ended|quota|rate limit|api key|not logged in|credential|unauthorized|token|model.*not|harness/i.test(message)
+    /\bagy\b|\bomp\b|\bclaude\b|session ended|quota|rate limit|api key|not logged in|credential|unauthorized|\btokens?\b|model.*not|\bharness\b/i.test(message)
   ) {
     const nextAction = isOperator
       ? "Open Connections to check your AI connection or switch to another model, then retry."
